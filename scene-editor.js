@@ -49,7 +49,7 @@ function vScene(m){
    h('div',{class:'row'},['9/16','16/9'].map(a=>B(a==='9/16'?'Vertical 9:16':'Horizontal 16:9',()=>{p.aspect=a;drawStage();drawPanel();save()},p.aspect===a?'on':''))),
    row('Background',h('div',{class:'row'},sel(BGS.map(b=>[b.id,b.name]),sc.bg,v=>{sc.bg=v;drawStage();tl.draw();save()}),B('Browse library',()=>show('backgrounds')))),
    row('Scene duration (seconds)',h('input',{type:'number',min:1,max:120,step:.5,value:sc.dur,onchange:ev=>{sc.dur=Math.max(1,Math.min(120,+ev.target.value||5));tl.draw();save()}})),
-   row('Add a character',h('div',{class:'row'},addSel,B('Add',()=>{sc.items.push({cid:addSel.value,x:50,y:62,s:1,anim:'idle',expr:'happy',flip:0,speed:1});st.sel=sc.items.length-1;refresh();save()},'go'))));
+   row('Add a character',h('div',{class:'row'},addSel,B('Add',()=>{if(!addSel.value)return toast('Create a character in Character Studio first');sc.items.push({cid:addSel.value,x:50,y:62,s:1,anim:'idle',expr:'happy',flip:0,speed:1});st.sel=sc.items.length-1;refresh();save()},'go'))));
   if(ch)panel.append(h('h3',{},'Selected: '+ch.name),row('Animation',sel(Char.anims,it.anim,v=>{it.anim=v;tl.draw();save()})),row('Expression',sel(Char.exprs,it.expr,v=>{it.expr=v;tl.draw();save()})),
    row('Animation speed',h('input',{type:'range',min:.3,max:2.5,step:.1,value:it.speed||1,oninput:ev=>{it.speed=+ev.target.value;save()}})),row('Size',h('input',{type:'range',min:.4,max:1.6,step:.05,value:it.s,oninput:ev=>{it.s=+ev.target.value;nodes[st.sel].style.setProperty('--s',it.s);save()}})),
    h('div',{class:'row'},B('Flip',()=>{it.flip=it.flip?0:1;nodes[st.sel].style.setProperty('--f',it.flip?-1:1);save()}),B('Remove',()=>{sc.items.splice(st.sel,1);st.sel=null;refresh();save()},'warn')));

@@ -10,7 +10,7 @@ function sel(opts,val,fn){const s=h('select',{onchange:()=>fn(s.value)});opts.fo
 const row=(l,c)=>h('label',{},l,c);
 function live(el,get){S.ticks.add(t=>{const r=get();if(r)el.innerHTML=Char.svg(r[0],r[1],t,r[2])})}
 let t0=null;requestAnimationFrame(function loop(n){t0??=n;S.ticks.forEach(f=>f((n-t0)/1000));requestAnimationFrame(loop)});
-function show(v){S.view=v;S.ticks.clear();A.stopAll();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const m=$('#main');m.innerHTML='';({home:vHome,projects:vProjects,chars:vChars,scene:vScene,backgrounds:vBackgrounds})[v](m)}
+function show(v){S.view=v;S.ticks.clear();if(typeof A!=='undefined')A.stopAll();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const m=$('#main');m.innerHTML='';({home:vHome,projects:vProjects,chars:vChars,scene:vScene,backgrounds:vBackgrounds})[v](m)}
 const BGOLD={park:'park',room:'bedroom',night:'space',beach:'beach'};
 function migrate(p){if(!p.scenes){p.scenes=[{id:uid(),bg:BGOLD[p.bg]||'park',dur:5,items:(p.items||[]).map(i=>({speed:1,...i})),lines:p.caption?[{who:'narrator',text:p.caption}]:[]}];delete p.items;delete p.bg;delete p.caption}p.aspect=p.aspect||'9/16';p.vols=p.vols||{music:.4,sfx:.9,voice:1};p.scenes.forEach(s=>s.sfx=s.sfx||[]);return p}
 const usedChars=p=>S.chars.filter(c=>migrate(p).scenes.some(s=>s.items.some(i=>i.cid===c.id)));
@@ -25,7 +25,7 @@ function vHome(m){
 }
 
 async function vProjects(m){
- let list=await DB.all('projects');const g=h('div',{class:'grid'});
+ let list=[];try{list=await DB.all('projects')}catch(e){toast('Could not read saved projects: '+(e.message||e))}const g=h('div',{class:'grid'});
  const q=h('input',{placeholder:'Search projects',oninput:draw}),so=sel([['new','Newest first'],['name','Name A to Z']],'new',draw);
  const st=h('p',{},'');DB.usage().then(x=>st.textContent='Storage: '+x+'. Back up with Export, because browsers can clear site data.');
  m.append(h('h2',{},'My Projects'),h('div',{class:'row'},h('button',{class:'go',onclick:()=>{S.cur=newProject();show('scene')}},'New project'),h('button',{onclick:()=>pick(async j=>{const p=j.project&&migrate(j.project);if(!p)return toast('No project found in file');for(const c of j.characters||[])if(!S.chars.find(x=>x.id===c.id)){await DB.put('characters',c);S.chars.push(c)}for(const a of j.audio||[])await DB.put('audio',{id:a.id,name:a.name,type:a.type,blob:await(await fetch(a.data)).blob()});p.id=uid();p.name+=' (imported)';await DB.put('projects',p);toast('Project imported');show('projects')})},'Import project')),h('div',{class:'row'},q,so),st,g);
@@ -41,12 +41,12 @@ async function vProjects(m){
 }
 
 function vChars(m){
- S.editing??={...S.chars[0]};const e=S.editing;let anim='idle';
+ S.editing??={...(S.chars[0]||Char.blank())};const e=S.editing;let anim='idle';
  const pv=h('div',{class:'prev'});live(pv,()=>[S.editing,anim,S.editing.expr]);
  const F=(k,l,type,...o)=>row(l,type==='sel'?sel(o[0],e[k],v=>e[k]=v):h('input',{type,...(type==='range'?{min:o[0],max:o[1],step:.05}:{}),value:e[k],oninput:ev=>e[k]=type==='range'?+ev.target.value:ev.target.value}));
  const refresh=async()=>{S.chars=await DB.all('characters');show('chars')};
  m.append(h('h2',{},'Character Studio'),h('div',{class:'chars'},
-  h('div',{class:'left'},h('button',{class:'go',onclick:()=>{S.editing=Char.blank();show('chars')}},'New character'),h('button',{onclick:()=>pick(async j=>{const c=j.character;if(!c)return toast('No character in file');c.id=uid();await DB.put('characters',c);S.editing=c;refresh()})},'Import character'),S.chars.map(c=>h('button',{class:c.id===e.id?'on':'',onclick:()=>{S.editing={...c};show('chars')}},c.name))),
+  h('div',{class:'left'},h('button',{class:'go',onclick:()=>{S.editing=Char.blank();show('chars')}},'New character'),h('button',{onclick:async()=>{for(const d of Char.defaults())if(!S.chars.some(c=>c.id===d.id))await DB.put('characters',d);S.chars=await DB.all('characters');toast('Rohan and Aman are available');show('chars')}},'Restore Rohan and Aman'),h('button',{onclick:()=>pick(async j=>{const c=j.character;if(!c)return toast('No character in file');c.id=uid();await DB.put('characters',c);S.editing=c;refresh()})},'Import character'),S.chars.map(c=>h('button',{class:c.id===e.id?'on':'',onclick:()=>{S.editing={...c};show('chars')}},c.name))),
   h('div',{class:'right'},pv,
    h('div',{class:'form'},F('name','Name','text'),F('skin','Skin colour','color'),F('shape','Face shape','sel',['round','oval']),F('hair','Hair style','sel',Char.hairs),F('hairColor','Hair colour','color'),F('eye','Eye colour','color'),F('eyeSize','Eye size','range',.7,1.4),F('shirt','T-shirt colour','color'),F('pants','Shorts or pants colour','color'),F('shoes','Shoe colour','color'),F('build','Body width','range',.8,1.3),F('acc','Accessory','sel',['none','glasses','cap']),F('expr','Expression','sel',Char.exprs),row('Preview animation',sel(Char.anims,anim,v=>anim=v))),
    h('div',{class:'row'},h('button',{class:'go',onclick:async()=>{await DB.put('characters',S.editing);toast('Saved '+e.name);refresh()}},'Save'),
@@ -56,4 +56,7 @@ function vChars(m){
 }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-(async()=>{try{let c=await DB.all('characters');if(!c.length){for(const d of Char.defaults())await DB.put('characters',d);c=await DB.all('characters')}S.chars=c.sort((a,b)=>a.id==='rohan'?-1:b.id==='rohan'?1:a.id==='aman'?-1:0);show('home')}catch(e){$('#main').textContent='This browser blocked local storage. Open the app in normal (not private) mode in Chrome.'}})();
+window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
+(async()=>{let c=[],err=null;try{c=await DB.all('characters');if(!c.length){for(const d of Char.defaults())await DB.put('characters',d);c=await DB.all('characters')}}catch(e){err=e;c=Char.defaults()}
+ S.chars=c.sort((a,b)=>a.id==='rohan'?-1:b.id==='rohan'?1:a.id==='aman'?-1:0);show('home');
+ if(err)toast('Saving is not available in this browser mode: '+(err.message||err))})();
