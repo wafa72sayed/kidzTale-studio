@@ -8,11 +8,11 @@ function vScene(m){
  const start=i=>p.scenes.slice(0,i).reduce((a,s)=>a+s.dur,0),total=()=>start(p.scenes.length),cf=it=>S.chars.find(c=>c.id===it.cid),nm=id=>(cf({cid:id})||{}).name||'?';
  st.T=start(st.si);
  const save=()=>{stat.textContent='Saving...';clearTimeout(tm);tm=setTimeout(async()=>{p.updated=Date.now();await DB.put('projects',p);stat.textContent='Saved automatically'},500)};
- const api={seek(T){T=Math.max(0,Math.min(total(),T));let i=0,a=0;while(i<p.scenes.length-1&&T>=a+p.scenes[i].dur){a+=p.scenes[i].dur;i++}st.T=T;if(i!==st.si){st.si=i;st.sel=null;drawStage();drawPanel();tl.draw()}},done(){tl.draw();drawPanel();save()}};
+ const api={seek(T){T=Math.max(0,Math.min(total(),T));let i=0,a=0;while(i<p.scenes.length-1&&T>=a+p.scenes[i].dur){a+=p.scenes[i].dur;i++}st.T=T;if(st.play)st.prev=T-.001;if(i!==st.si){st.si=i;st.sel=null;drawStage();drawPanel();tl.draw()}},done(){tl.draw();drawPanel();save()}};
  const tl=Timeline(p,st,api);
- const playBtn=h('button',{class:'go',onclick:()=>{if(!st.play&&st.T>=total()-.01){st.si=0;st.T=0;refresh()}st.play=!st.play;playBtn.textContent=st.play?'Pause':'Play'}},'Play'),time=h('span',{class:'tm'},'0.0s');
+ const playBtn=h('button',{class:'go',onclick:async()=>{if(st.play){st.play=false;A.stopAll();playBtn.textContent='Play';return}if(st.T>=total()-.01){st.si=0;st.T=0;refresh()}await A.preload(p);st.prev=st.T-.001;A.startMusic(p);st.play=true;playBtn.textContent='Pause'}},'Play'),time=h('span',{class:'tm'},'0.0s');
  const zoom=h('input',{type:'range',min:20,max:140,value:60,oninput:ev=>{st.zoom=+ev.target.value;tl.draw()}});
- m.append(h('div',{class:'split'},h('div',{class:'stagewrap'},stage),panel),h('div',{class:'row'},playBtn,h('button',{onclick:()=>{st.play=false;playBtn.textContent='Play';go(st.si)}},'Back to scene start'),time,h('label',{class:'zm'},'Timeline zoom',zoom)),tl.el);
+ m.append(h('div',{class:'split'},h('div',{class:'stagewrap'},stage),panel),h('div',{class:'row'},playBtn,h('button',{onclick:()=>{st.play=false;A.stopAll();playBtn.textContent='Play';go(st.si)}},'Back to scene start'),time,h('label',{class:'zm'},'Timeline zoom',zoom)),tl.el);
  function drawStage(){const sc=p.scenes[st.si];S.si=st.si;stage.className='stage '+(p.aspect==='16/9'?'hz':'v');stage.innerHTML=bgSvg(sc.bg);nodes.length=0;
   sc.items.forEach((it,i)=>{if(!cf(it))return;const d=h('div',{class:'it'+(i===st.sel?' sel':'')});d.style.cssText=`left:${it.x}%;top:${it.y}%;--s:${it.s};--f:${it.flip?-1:1}`;nodes[i]=d;
    d.onpointerdown=ev=>{st.sel=i;nodes.forEach((n,j)=>n&&n.classList.toggle('sel',j===i));d.setPointerCapture(ev.pointerId);const r=stage.getBoundingClientRect();
@@ -20,7 +20,7 @@ function vScene(m){
     d.onpointerup=()=>{d.onpointermove=d.onpointerup=null;save()};drawPanel()};stage.append(d)});
   stage.append(capEl);lastCap=null}
  S.ticks.add(t=>{let dt=0;if(st.last!=null)dt=t-st.last;st.last=t;
-  if(st.play){st.T+=dt;if(st.T>=total()){st.T=total();st.play=false;playBtn.textContent='Play'}let i=0,a=0;while(i<p.scenes.length-1&&st.T>=a+p.scenes[i].dur){a+=p.scenes[i].dur;i++}if(i!==st.si){st.si=i;st.sel=null;drawStage();drawPanel();tl.draw()}}
+  if(st.play){st.T+=dt;A.fire(p,st.prev,st.T);st.prev=st.T;if(st.T>=total()){st.T=total();st.play=false;A.stopAll();playBtn.textContent='Play'}let i=0,a=0;while(i<p.scenes.length-1&&st.T>=a+p.scenes[i].dur){a+=p.scenes[i].dur;i++}if(i!==st.si){st.si=i;st.sel=null;drawStage();drawPanel();tl.draw()}}
   const sc=p.scenes[st.si],lt=Math.max(0,Math.min(sc.dur,st.T-start(st.si))),ln=lineAt(sc,lt),txt=ln?(ln.who==='narrator'?ln.text:nm(ln.who)+': '+ln.text):'';
   if(txt!==lastCap){capEl.textContent=txt;lastCap=txt}
   sc.items.forEach((it,i)=>{const c=cf(it);if(nodes[i]&&c)nodes[i].innerHTML=Char.svg(c,st.play&&ln&&ln.who===it.cid?'talk':it.anim,t*(it.speed||1),it.expr)});
@@ -54,8 +54,8 @@ function vScene(m){
    row('Animation speed',h('input',{type:'range',min:.3,max:2.5,step:.1,value:it.speed||1,oninput:ev=>{it.speed=+ev.target.value;save()}})),row('Size',h('input',{type:'range',min:.4,max:1.6,step:.05,value:it.s,oninput:ev=>{it.s=+ev.target.value;nodes[st.sel].style.setProperty('--s',it.s);save()}})),
    h('div',{class:'row'},B('Flip',()=>{it.flip=it.flip?0:1;nodes[st.sel].style.setProperty('--f',it.flip?-1:1);save()}),B('Remove',()=>{sc.items.splice(st.sel,1);st.sel=null;refresh();save()},'warn')));
   else panel.append(h('small',{},'Tap a character on the stage to edit it. Drag to move it.'));
-  panel.append(h('h3',{},'Dialogue and narration'),...sc.lines.map((l,i)=>h('div',{class:'ln'},sel([['narrator','Narrator'],...S.chars.map(c=>[c.id,c.name])],l.who,v=>{l.who=v;tl.draw();save()}),h('input',{value:l.text,placeholder:'What is said?',oninput:ev=>{l.text=ev.target.value;tl.draw();save()}}),B('Delete',()=>{sc.lines.splice(i,1);drawPanel();tl.draw();save()},'warn'))),
-   B('Add line',()=>{sc.lines.push({who:'narrator',text:''});drawPanel();save()}),dt,
-   h('div',{class:'row'},B('Save now',async()=>{p.updated=Date.now();await DB.put('projects',p);stat.textContent='Saved';toast('Project saved')},'go'),B('Export JSON',()=>download(p.name+'.json',JSON.stringify({kidztale:2,project:p,characters:usedChars(p)})))),stat)}
+  panel.append(h('h3',{},'Dialogue and narration'),...sc.lines.map((l,i)=>h('div',{class:'lnw'},h('div',{class:'ln'},sel([['narrator','Narrator'],...S.chars.map(c=>[c.id,c.name])],l.who,v=>{l.who=v;tl.draw();save()}),h('input',{value:l.text,placeholder:'What is said?',oninput:ev=>{l.text=ev.target.value;tl.draw();save()}}),B('Delete',()=>{sc.lines.splice(i,1);drawPanel();tl.draw();save()},'warn')),lineAudio(l,()=>{tl.draw();save()}))),
+   B('Add line',()=>{sc.lines.push({who:'narrator',text:''});drawPanel();save()}),soundPanel(p,sc,()=>{tl.draw();save()}),dt,
+   h('div',{class:'row'},B('Save now',async()=>{p.updated=Date.now();await DB.put('projects',p);stat.textContent='Saved';toast('Project saved')},'go'),B('Export JSON',()=>exportP(p))),stat)}
  refresh();save();
 }
