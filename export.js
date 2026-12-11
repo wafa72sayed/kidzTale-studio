@@ -18,9 +18,14 @@ async function renderVideo(p,o,prog,ctl){
  const stream=cv.captureStream(o.fps);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
  const rec=new MediaRecorder(stream,{mimeType:o.mime,videoBitsPerSecond:Math.round(W*H*o.fps*.12),audioBitsPerSecond:128000}),chunks=[];
  rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);const stopped=new Promise(ok=>rec.onstop=ok);
- const draw=async T=>{const F=frameState(p,T,undefined,T,true,true),tr=F.tr,cm=F.cam;g.fillStyle='#000';g.fillRect(0,0,W,H);
-  g.save();g.translate(W/2+(cm.tx+(tr?tr.off:0))*W,H/2);g.scale(cm.s,cm.s);g.translate(-W/2,-H/2);g.drawImage(bgs[F.sc.bg],0,0);
+ const draw=async T=>{const F=frameState(p,T,undefined,T,true,true),tr=F.tr,cm=F.cam;
+  // Finish loading every animated character image BEFORE clearing the canvas.
+  // captureStream can sample the canvas while image decoding is pending; clearing first
+  // exposed incomplete frames and made characters flash/disappear in exported video.
   const parts=await Promise.all(F.items.map(async q=>{const hh=q.it.s*.5*H,ww=hh*200/320,vw=ww*260/200,vh=hh*400/320,u=svgUrl(dedupe(Char.svg(q.c,q.an,q.t,q.it.expr,q.mo).replace('viewBox="0 0 200 320"',`viewBox="-30 -60 260 400" width="${vw}" height="${vh}"`))),im=await loadImg(u);URL.revokeObjectURL(u);return{im,q,ww,hh,vw,vh}}));
+  // Draw the complete frame in one synchronous pass so the recorder never sees a blank character layer.
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  g.save();g.translate(W/2+(cm.tx+(tr?tr.off:0))*W,H/2);g.scale(cm.s,cm.s);g.translate(-W/2,-H/2);g.drawImage(bgs[F.sc.bg],0,0);
   for(const r of parts){g.save();g.translate(r.q.it.x/100*W,r.q.it.y/100*H);if(r.q.it.flip)g.scale(-1,1);g.drawImage(r.im,-r.ww/2-30*r.ww/200,-r.hh/2-60*r.hh/320,r.vw,r.vh);g.restore()}
   g.restore();
   const ln=F.ln;if(ln&&ln.text){const who=ln.who==='narrator'?'':((S.chars.find(c=>c.id===ln.who)||{}).name||'?')+': ',fs=Math.round(Math.min(W,H)*.05);g.font=`900 ${fs}px "Trebuchet MS","Segoe UI",sans-serif`;
@@ -57,3 +62,4 @@ function vExport(m){
   catch(e){out.append(h('p',{class:'bad'},'Export problem: '+(e.message||e)))}}
  m.append(h('h2',{},'Export Video'),box,out);draw();
 }
+
