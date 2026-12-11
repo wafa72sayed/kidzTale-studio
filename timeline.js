@@ -14,7 +14,7 @@ function Timeline(p,st,api){
   [...new Set(p.scenes.flatMap(s=>s.items.map(i=>i.cid)))].forEach(id=>lane(nm(id),l=>p.scenes.forEach((s,i)=>{const it=s.items.find(x=>x.cid===id);if(it)l.append(h('div',{class:'blk an',style:`left:${S0[i]*z}px;width:${s.dur*z}px`},(AL[it.anim]||it.anim)+' · '+it.expr))})));
   lane('Music',l=>{if(p.music)l.append(h('div',{class:'blk mu',style:`left:0;width:${tot()*z}px`},'♪ '+p.music.name))});
   lane('Effects',l=>p.scenes.forEach((s,i)=>(s.sfx||[]).forEach(f=>l.append(h('div',{class:'blk fx',style:`left:${(S0[i]+f.at)*z}px;width:${Math.max(48,z)}px`},f.name)))));
-  lane('Dialogue',l=>p.scenes.forEach((s,i)=>{const n=s.lines.length;s.lines.forEach((ln,j)=>l.append(h('div',{class:'blk dl'+(ln.who==='narrator'?' nr':''),style:`left:${(S0[i]+s.dur/n*j)*z}px;width:${s.dur/n*z}px`},(ln.aid?'🔊 ':'')+(ln.who==='narrator'?'':nm(ln.who)+': ')+ln.text)))}));
+  lane('Dialogue',l=>p.scenes.forEach((s,i)=>{const n=s.lines.length;s.lines.forEach((ln,j)=>l.append(h('div',{class:'blk dl'+(ln.who==='narrator'?' nr':''),style:`left:${(S0[i]+s.dur/n*j)*z}px;width:${s.dur/n*z}px`},(ln.aid?'🔊 ':ln.tts?'🗣 ':'')+(ln.who==='narrator'?'':nm(ln.who)+': ')+ln.text)))}));
   inner.append(ph);move(st.T)}
  function move(T){const x=LW+T*st.zoom;ph.style.left=x+'px';if(st.play&&(x>el.scrollLeft+el.clientWidth-30||x<el.scrollLeft+LW))el.scrollLeft=Math.max(0,x-LW-20)}
  return{el,draw,move};
